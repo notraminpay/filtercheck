@@ -35,7 +35,7 @@ public enum DefaultPresets {
             ServerItem(host: "aparat.com", displayName: "aparat.com"),
             ServerItem(host: "bpm.shaparak.ir", displayName: "bpm.shaparak.ir"),
             ServerItem(host: "divar.ir", displayName: "divar.ir"),
-            ServerItem(host: "digikala.ir", displayName: "digikala.ir"),
+            ServerItem(host: "digikala.com", displayName: "digikala.com"),
             ServerItem(host: "hooshang.ai", displayName: "hooshang.ai")
         ]
     }

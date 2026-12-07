@@ -15,6 +15,34 @@ public struct ConnectivityResult: Sendable, Equatable {
     }
 }
 
+public enum AiSanctionStatus: Sendable, Equatable {
+    case clean
+    case restricted403
+    case offline
+}
+
+public struct AiSanctionProbeResult: Sendable, Equatable {
+    public let url: String
+    public let status: AiSanctionStatus
+    public let statusCode: Int?
+    public let pingMs: Int?
+    public let reason: String?
+
+    public init(
+        url: String,
+        status: AiSanctionStatus,
+        statusCode: Int?,
+        pingMs: Int?,
+        reason: String? = nil
+    ) {
+        self.url = url
+        self.status = status
+        self.statusCode = statusCode
+        self.pingMs = pingMs
+        self.reason = reason
+    }
+}
+
 public struct NetworkIdentity: Sendable, Equatable {
     public let success: Bool
     public let ipAddress: String
@@ -40,7 +68,7 @@ public struct NetworkIdentity: Sendable, Equatable {
 public actor ConnectivityService {
     public static let timeoutSeconds: TimeInterval = 5.0
     public static let blockpagePrefix = "10.10.34."
-    private static let userAgent = "FilterCheck/0.3.1 (Macintosh; arm64 Mac OS X 14_0)"
+    private static let userAgent = "FilterCheck/0.3.4 (Macintosh; arm64 Mac OS X 14_0)"
 
     private let probeQueue = DispatchQueue(
         label: "com.camelutilities.filtercheck.probe",
@@ -362,6 +390,148 @@ public actor ConnectivityService {
         }
     }
 
+    // MARK: - AI Sanctions / 403 Restriction Probe
+
+    public func checkAiSanction(url urlString: String) async -> AiSanctionProbeResult {
+        guard let url = URL(string: urlString), let host = url.host, !host.isEmpty else {
+            return AiSanctionProbeResult(
+                url: urlString,
+                status: .offline,
+                statusCode: nil,
+                pingMs: nil,
+                reason: "Invalid URL"
+            )
+        }
+
+        // Quick DNS sinkhole check (still proceed if DNS returns empty, e.g., when a proxy resolves remotely)
+        let addresses = await resolveDNS(host: host)
+        if addresses.contains(where: { Self.isSinkholeAddress($0) }) {
+            return AiSanctionProbeResult(
+                url: urlString,
+                status: .offline,
+                statusCode: nil,
+                pingMs: nil,
+                reason: "Blocked (DNS)"
+            )
+        }
+
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = Self.timeoutSeconds
+        config.timeoutIntervalForResource = Self.timeoutSeconds
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.urlCache = nil
+        config.httpShouldSetCookies = false
+        config.httpAdditionalHeaders = [
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Connection": "close"
+        ]
+
+        let delegate = ProbeSessionDelegate()
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalAndRemoteCacheData,
+            timeoutInterval: Self.timeoutSeconds
+        )
+        request.httpMethod = "GET"
+
+        let clock = ContinuousClock()
+        let start = clock.now
+
+        do {
+            let (_, response) = try await session.bytes(for: request)
+            let elapsed = start.duration(to: clock.now)
+            let pingMs = max(1, Int((Double(elapsed.components.seconds) * 1000.0 + Double(elapsed.components.attoseconds) / 1e15).rounded()))
+
+            guard let httpResponse = response as? HTTPURLResponse else {
+                return AiSanctionProbeResult(
+                    url: urlString,
+                    status: .offline,
+                    statusCode: nil,
+                    pingMs: nil,
+                    reason: "Invalid response"
+                )
+            }
+
+            let code = httpResponse.statusCode
+            let location = httpResponse.value(forHTTPHeaderField: "Location") ?? ""
+            let lowerLocation = location.lowercased()
+
+            if location.contains(Self.blockpagePrefix) {
+                return AiSanctionProbeResult(
+                    url: urlString,
+                    status: .offline,
+                    statusCode: code,
+                    pingMs: nil,
+                    reason: "Filtered"
+                )
+            }
+
+            if code == 403 || code == 451 {
+                return AiSanctionProbeResult(
+                    url: urlString,
+                    status: .restricted403,
+                    statusCode: code,
+                    pingMs: pingMs,
+                    reason: "HTTP \(code)"
+                )
+            }
+
+            if (300..<400).contains(code),
+               (lowerLocation.contains("unsupported") ||
+                lowerLocation.contains("not-available") ||
+                (lowerLocation.contains("region") && lowerLocation.contains("unavailable")) ||
+                lowerLocation.contains("sorry/index")) {
+                return AiSanctionProbeResult(
+                    url: urlString,
+                    status: .restricted403,
+                    statusCode: code,
+                    pingMs: pingMs,
+                    reason: "Region restricted"
+                )
+            }
+
+            if (200..<400).contains(code) {
+                return AiSanctionProbeResult(
+                    url: urlString,
+                    status: .clean,
+                    statusCode: code,
+                    pingMs: pingMs,
+                    reason: "HTTP \(code)"
+                )
+            }
+
+            return AiSanctionProbeResult(
+                url: urlString,
+                status: .offline,
+                statusCode: code,
+                pingMs: pingMs,
+                reason: "HTTP \(code)"
+            )
+        } catch let urlError as URLError {
+            let reason = (urlError.code == .timedOut || urlError.code == .cancelled) ? "Timed out" : "Unreachable"
+            return AiSanctionProbeResult(
+                url: urlString,
+                status: .offline,
+                statusCode: nil,
+                pingMs: nil,
+                reason: reason
+            )
+        } catch {
+            return AiSanctionProbeResult(
+                url: urlString,
+                status: .offline,
+                statusCode: nil,
+                pingMs: nil,
+                reason: "Unreachable"
+            )
+        }
+    }
+
     // MARK: - Public IP & Network Identity
 
     public func getNetworkIdentity() async -> NetworkIdentity {
@@ -369,7 +539,7 @@ public actor ConnectivityService {
         config.timeoutIntervalForRequest = 5.0
         config.timeoutIntervalForResource = 5.0
         config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        config.httpAdditionalHeaders = ["User-Agent": "FilterCheck/0.3.1"]
+        config.httpAdditionalHeaders = ["User-Agent": "FilterCheck/0.3.4"]
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
 

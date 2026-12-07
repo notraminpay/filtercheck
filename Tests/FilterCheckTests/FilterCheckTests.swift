@@ -80,6 +80,23 @@ final class FilterCheckTests: XCTestCase {
         XCTAssertNotNil(v031)
         XCTAssertNotNil(v040)
         XCTAssertTrue(v031! < v040!)
+
+        XCTAssertNil(SemanticVersion.extracting(from: "Windows"))
+        XCTAssertEqual(
+            SemanticVersion.extracting(from: "FilterCheck Windows - 0.3.1"),
+            SemanticVersion(major: 0, minor: 3, patch: 1)
+        )
+        XCTAssertEqual(
+            SemanticVersion.extracting(from: "FilterCheck-0.3.4-macOS-arm64.dmg"),
+            SemanticVersion(major: 0, minor: 3, patch: 4)
+        )
+    }
+
+    @MainActor
+    func testIranAccessContainsDigikalaCom() {
+        let hosts = DefaultPresets.iranAccessServers().map(\.host)
+        XCTAssertTrue(hosts.contains("digikala.com"))
+        XCTAssertFalse(hosts.contains("digikala.ir"))
     }
 
     func testSettingsPersistenceRoundTrip() throws {

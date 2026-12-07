@@ -56,6 +56,19 @@ struct CamelCardState: Equatable {
     var description: String
 }
 
+enum AiSanctionVisual: Sendable, Equatable {
+    case checking
+    case clean
+    case restricted
+    case offline
+}
+
+struct AiSanctionCardState: Equatable {
+    var visual: AiSanctionVisual
+    var title: String
+    var description: String
+}
+
 struct SectionSummary {
     let onlineText: String
     let dotState: SummaryDotState
@@ -98,6 +111,11 @@ final class AppViewModel {
         color: .orange,
         title: "Checking...",
         description: "Testing unrestricted global reachability"
+    )
+    var aiSanctionCard = AiSanctionCardState(
+        visual: .checking,
+        title: "Checking...",
+        description: "Testing Antigravity, Gemini & Flow for 403 sanctions"
     )
     var currentIp = ""
     var isIpHidden = false
@@ -299,14 +317,20 @@ final class AppViewModel {
             title: "Checking...",
             description: "Testing unrestricted global reachability"
         )
+        aiSanctionCard = AiSanctionCardState(
+            visual: .checking,
+            title: "Checking...",
+            description: "Testing Antigravity, Gemini & Flow for 403 sanctions"
+        )
         ipLocationText = "Locating network..."
         ipIspText = ""
 
         async let basicCheck: Void = runBasicOverviewCheck()
         async let realCheck: Void = runRealNetOverviewCheck()
+        async let aiCheck: Void = runAiSanctionOverviewCheck()
         async let ipCheck: Void = runIpOverviewCheck()
 
-        _ = await (basicCheck, realCheck, ipCheck)
+        _ = await (basicCheck, realCheck, aiCheck, ipCheck)
         isOverviewChecking = false
     }
 
@@ -360,6 +384,53 @@ final class AppViewModel {
                 color: .red,
                 title: "Filtered",
                 description: "Global routes appear censored or blocked"
+            )
+        }
+    }
+
+    private func runAiSanctionOverviewCheck() async {
+        let targets: [(label: String, url: String)] = [
+            ("Antigravity", "https://antigravity.google.com/"),
+            ("Gemini", "https://gemini.google.com/"),
+            ("Flow", "https://flow.google.com/")
+        ]
+
+        async let r0 = connectivity.checkAiSanction(url: targets[0].url)
+        async let r1 = connectivity.checkAiSanction(url: targets[1].url)
+        async let r2 = connectivity.checkAiSanction(url: targets[2].url)
+        let results = await [r0, r1, r2]
+
+        let cleanCount = results.filter { $0.status == .clean }.count
+        let restrictedCount = results.filter { $0.status == .restricted403 }.count
+
+        let restrictedNames = zip(targets, results)
+            .filter { $0.1.status == .restricted403 }
+            .map { $0.0.label }
+
+        if restrictedCount > 0 {
+            let affected = restrictedNames.joined(separator: ", ")
+            aiSanctionCard = AiSanctionCardState(
+                visual: .restricted,
+                title: "Restricted 403",
+                description: "403 restriction detected on \(affected) (\(cleanCount)/\(results.count) clean)"
+            )
+        } else if cleanCount == results.count {
+            aiSanctionCard = AiSanctionCardState(
+                visual: .clean,
+                title: "Clean AI OK",
+                description: "Antigravity, Gemini & Flow are all clean and accessible"
+            )
+        } else if cleanCount >= 2 {
+            aiSanctionCard = AiSanctionCardState(
+                visual: .clean,
+                title: "Clean AI OK",
+                description: "\(cleanCount)/\(results.count) AI endpoints are clean and accessible"
+            )
+        } else {
+            aiSanctionCard = AiSanctionCardState(
+                visual: .offline,
+                title: "Offline",
+                description: "Unable to reach Antigravity, Gemini or Flow"
             )
         }
     }

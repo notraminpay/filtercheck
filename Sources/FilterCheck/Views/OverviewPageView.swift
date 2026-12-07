@@ -42,6 +42,10 @@ struct OverviewPageView: View {
             }
             .padding(.bottom, 14)
 
+            // Third Hero Card: IP Clean & AI Sanctions
+            AiSanctionHeroCard(label: "IP Clean & AI Sanctions", state: viewModel.aiSanctionCard)
+                .padding(.bottom, 14)
+
             // Network Identity Card (IP Address & Location)
             FluentCard(cornerRadius: 10, padding: EdgeInsets(top: 20, leading: 22, bottom: 20, trailing: 22)) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -115,6 +119,73 @@ private struct CamelHeroCard: View {
                     CamelSilhouetteShape()
                         .fill(colors.fg)
                         .frame(width: 38, height: 30)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(label)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(fluent.textSecondary)
+                    Text(state.title)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(fluent.textPrimary)
+                    Text(state.description)
+                        .font(.system(size: 12))
+                        .foregroundStyle(fluent.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+private struct AiSanctionHeroCard: View {
+    @Environment(\.fluent) private var fluent
+    let label: String
+    let state: AiSanctionCardState
+
+    private var colors: (fg: Color, bg: Color) {
+        switch state.visual {
+        case .clean: return (fluent.online, fluent.onlineBg)
+        case .offline: return (fluent.offline, fluent.offlineBg)
+        case .restricted, .checking: return (fluent.orange, fluent.orangeBg)
+        }
+    }
+
+    var body: some View {
+        FluentCard(cornerRadius: 10, padding: EdgeInsets(top: 20, leading: 22, bottom: 20, trailing: 22)) {
+            HStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .fill(colors.bg)
+                        .frame(width: 62, height: 62)
+
+                    ZStack {
+                        switch state.visual {
+                        case .clean:
+                            AiCamelCrownShape()
+                                .fill(Color(argbHex: "#F5B301"))
+                                .overlay(
+                                    AiCamelCrownShape()
+                                        .stroke(Color(argbHex: "#B87A00"), style: StrokeStyle(lineWidth: 0.45, lineJoin: .round))
+                                )
+                            AiStandingCamelShape()
+                                .fill(colors.fg)
+
+                        case .offline:
+                            AiStandingCamelShape()
+                                .fill(colors.fg)
+
+                        case .restricted, .checking:
+                            AiSeatedCamelLegsShape()
+                                .fill(colors.fg)
+                                .opacity(0.72)
+                            AiSeatedCamelBodyShape()
+                                .fill(colors.fg)
+                        }
+                    }
+                    .frame(width: 42, height: 36)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {

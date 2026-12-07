@@ -118,6 +118,7 @@ struct AboutPageView: View {
                         .foregroundStyle(fluent.textPrimary)
                         .padding(.bottom, 4)
 
+                    changelogBullet("v0.3.4 — New 'IP Clean & AI Sanctions' card in Overview testing Antigravity, Gemini, and Flow for HTTP 403 restrictions with Clean AI OK (crowned green camel), Restricted 403 (seated orange camel), and Offline (red camel) states.")
                     changelogBullet("Native Apple Silicon (arm64) Swift 6 & Metal-accelerated architecture with minimal memory footprint and instant cold launch.")
                     changelogBullet("Overview dashboard with at-a-glance green, orange, and red camel status indicators plus public IP & location detection.")
                     changelogBullet("Iran VODs section testing website and CDN endpoints for Filimo, Namava, Filmnet, Aparat, Sheyda, Afarinak, and Telewebion.")

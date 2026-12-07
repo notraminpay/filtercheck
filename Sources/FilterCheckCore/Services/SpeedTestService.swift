@@ -168,7 +168,7 @@ public actor SpeedTestService {
         probeConfig.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         probeConfig.urlCache = nil
         probeConfig.httpAdditionalHeaders = [
-            "User-Agent": "FilterCheck/0.3.1 (Macintosh; arm64 Mac OS X 14_0)",
+            "User-Agent": "FilterCheck/0.3.4 (Macintosh; arm64 Mac OS X 14_0)",
             "Cache-Control": "no-cache"
         ]
 
@@ -364,7 +364,7 @@ public actor SpeedTestService {
         config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         config.urlCache = nil
         config.httpAdditionalHeaders = [
-            "User-Agent": "FilterCheck/0.3.1 (Macintosh; arm64 Mac OS X 14_0)",
+            "User-Agent": "FilterCheck/0.3.4 (Macintosh; arm64 Mac OS X 14_0)",
             "Cache-Control": "no-cache"
         ]
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
@@ -483,7 +483,7 @@ public actor SpeedTestService {
         config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         config.urlCache = nil
         config.httpAdditionalHeaders = [
-            "User-Agent": "FilterCheck/0.3.1 (Macintosh; arm64 Mac OS X 14_0)",
+            "User-Agent": "FilterCheck/0.3.4 (Macintosh; arm64 Mac OS X 14_0)",
             "Cache-Control": "no-cache"
         ]
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)

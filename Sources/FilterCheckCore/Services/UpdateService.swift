@@ -34,6 +34,25 @@ public struct SemanticVersion: Comparable, Sendable, Equatable, CustomStringConv
         self.patch = parts.count >= 3 ? parts[2] : 0
     }
 
+    public static func extracting(from raw: String?) -> SemanticVersion? {
+        guard let raw, !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        if let direct = SemanticVersion(parsing: raw) {
+            return direct
+        }
+        guard let regex = try? NSRegularExpression(pattern: #"(?i)v?(\d+\.\d+(?:\.\d+)?)"#) else {
+            return nil
+        }
+        let range = NSRange(raw.startIndex..., in: raw)
+        guard let match = regex.firstMatch(in: raw, options: [], range: range),
+              match.numberOfRanges > 1,
+              let versionRange = Range(match.range(at: 1), in: raw) else {
+            return nil
+        }
+        return SemanticVersion(parsing: String(raw[versionRange]))
+    }
+
     public var description: String {
         "\(major).\(minor).\(patch)"
     }
@@ -73,7 +92,7 @@ public struct UpdateCheckResult: Sendable, Equatable {
 public actor UpdateService {
     public static let repoUrl = "https://github.com/notraminpay/filtercheck"
     private static let latestReleaseApiUrl = "https://api.github.com/repos/notraminpay/filtercheck/releases/latest"
-    public static let currentVersion = SemanticVersion(major: 0, minor: 3, patch: 1)
+    public static let currentVersion = SemanticVersion(major: 0, minor: 3, patch: 4)
 
     public init() {}
 
@@ -145,9 +164,38 @@ public actor UpdateService {
             }
 
             let rawTag = root["tag_name"] as? String ?? ""
+            let releaseName = root["name"] as? String ?? ""
             let releaseUrl = root["html_url"] as? String ?? "\(Self.repoUrl)/releases"
 
-            guard let latestVersion = SemanticVersion(parsing: rawTag) else {
+            // Look for a macOS arm64 .dmg asset in the release
+            var downloadUrl: String?
+            var fileName: String?
+            var firstAssetName: String?
+
+            if let assets = root["assets"] as? [[String: Any]] {
+                for asset in assets {
+                    let name = asset["name"] as? String ?? ""
+                    let dl = asset["browser_download_url"] as? String ?? ""
+                    if firstAssetName == nil, !name.isEmpty {
+                        firstAssetName = name
+                    }
+                    if name.lowercased().hasSuffix(".dmg"), !dl.isEmpty {
+                        fileName = name
+                        downloadUrl = dl
+                        let lower = name.lowercased()
+                        if lower.contains("arm64") || lower.contains("macos") {
+                            break
+                        }
+                    }
+                }
+            }
+
+            guard let latestVersion =
+                    SemanticVersion.extracting(from: rawTag)
+                    ?? SemanticVersion.extracting(from: releaseName)
+                    ?? SemanticVersion.extracting(from: fileName)
+                    ?? SemanticVersion.extracting(from: firstAssetName)
+            else {
                 return UpdateCheckResult(
                     status: .error,
                     latestVersion: rawTag,
@@ -167,25 +215,6 @@ public actor UpdateService {
                     installerFileName: nil,
                     message: "You're up to date (v\(Self.currentVersion))."
                 )
-            }
-
-            // Look for a macOS arm64 .dmg asset in the release
-            var downloadUrl: String?
-            var fileName: String?
-
-            if let assets = root["assets"] as? [[String: Any]] {
-                for asset in assets {
-                    let name = asset["name"] as? String ?? ""
-                    let dl = asset["browser_download_url"] as? String ?? ""
-                    if name.lowercased().hasSuffix(".dmg"), !dl.isEmpty {
-                        fileName = name
-                        downloadUrl = dl
-                        let lower = name.lowercased()
-                        if lower.contains("arm64") || lower.contains("macos") {
-                            break
-                        }
-                    }
-                }
             }
 
             return UpdateCheckResult(

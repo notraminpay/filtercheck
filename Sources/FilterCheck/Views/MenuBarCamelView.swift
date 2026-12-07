@@ -40,7 +40,7 @@ struct MenuBarPopoverView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.textPrimary)
                 Spacer()
-                Text("v0.3.1")
+                Text("v0.3.4")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(palette.textTertiary)
             }

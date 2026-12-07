@@ -41,7 +41,7 @@ chmod +x Scripts/package-dmg.sh
 This runs `swift test`, builds the stripped `arm64` release executable, generates Retina `AppIcon.icns`, applies ad-hoc Apple Silicon code signing, and outputs:
 
 ```text
-dist/FilterCheck-0.3.1-macOS-arm64.dmg
+dist/FilterCheck-0.3.4-macOS-arm64.dmg
 ```
 
 To run directly during development without packaging:
@@ -52,7 +52,7 @@ swift run
 
 ### Option 2: Build Automatically in the Cloud via GitHub Actions (No Mac Required)
 
-Push the contents of this `Mac Branch` folder to a `mac` branch (or repository) on GitHub and run the **Build FilterCheck macOS (Apple Silicon)** workflow (`.github/workflows/build-macos-dmg.yml`). GitHub's native `macos-15` Apple Silicon runner will compile, test, sign, and attach `FilterCheck-0.3.1-macOS-arm64.dmg` as a downloadable artifact.
+Push the contents of this `Mac Branch` folder to a `mac` branch (or repository) on GitHub and run the **Build FilterCheck macOS (Apple Silicon)** workflow (`.github/workflows/build-macos-dmg.yml`). GitHub's native `macos-15` Apple Silicon runner will compile, test, sign, and attach `FilterCheck-0.3.4-macOS-arm64.dmg` as a downloadable artifact.
 
 ---
 
