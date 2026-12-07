@@ -1,5 +1,5 @@
 #define MyAppName "FilterCheck"
-#define MyAppVersion "0.1.2"
+#define MyAppVersion "0.3.4"
 #define MyAppPublisher "Camel Utilities"
 #define MyAppExeName "FilterCheck.exe"
 

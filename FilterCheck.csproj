@@ -14,14 +14,15 @@
     <Authors>Camel Utilities</Authors>
     <Company>Camel Utilities</Company>
     <Copyright>Copyright © Camel Utilities</Copyright>
-    <Version>0.1.2</Version>
-    <FileVersion>0.1.2.0</FileVersion>
-    <AssemblyVersion>0.1.2.0</AssemblyVersion>
+    <Version>0.3.4</Version>
+    <FileVersion>0.3.4.0</FileVersion>
+    <AssemblyVersion>0.3.4.0</AssemblyVersion>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
 

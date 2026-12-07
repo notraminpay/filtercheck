@@ -2,7 +2,7 @@
 
 # FilterCheck
 
-**A native camel Windows utility to check website & network accessibility based on Fluent design.**
+**A native Fluent Design Windows utility to check website & network accessibility.**
 
 [![Latest Release](https://img.shields.io/github/v/release/notraminpay/filtercheck?style=for-the-badge&logo=github&label=Latest%20Release)](https://github.com/notraminpay/filtercheck/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)

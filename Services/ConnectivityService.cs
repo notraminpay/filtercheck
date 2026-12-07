@@ -9,6 +9,20 @@ namespace FilterCheck.Services;
 
 public sealed record ConnectivityResult(bool IsOnline, int? PingMs, string? Reason = null);
 
+public enum AiSanctionStatus
+{
+    Clean,
+    Restricted403,
+    Offline
+}
+
+public sealed record AiSanctionProbeResult(
+    string Url,
+    AiSanctionStatus Status,
+    int? StatusCode = null,
+    int? PingMs = null,
+    string? Reason = null);
+
 public sealed record NetworkIdentity(
     bool Success,
     string IpAddress,
@@ -147,7 +161,7 @@ public sealed class ConnectivityService
         {
             Timeout = TimeSpan.FromMilliseconds(TimeoutMs)
         };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("FilterCheck/0.1.2 (Windows NT 10.0; Win64; x64)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("FilterCheck/0.3.4 (Windows NT 10.0; Win64; x64)");
         client.DefaultRequestHeaders.ConnectionClose = true;
 
         var totalSw = Stopwatch.StartNew();
@@ -180,10 +194,116 @@ public sealed class ConnectivityService
         }
     }
 
+    public async Task<AiSanctionProbeResult> CheckAiSanctionAsync(string url, CancellationToken externalToken = default)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, null, null, "Invalid URL");
+        }
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
+        cts.CancelAfter(TimeoutMs);
+
+        // If no system proxy is configured for this URI, run a quick DNS sinkhole check first
+        bool hasSystemProxy = false;
+        try
+        {
+            var proxyUri = HttpClient.DefaultProxy.GetProxy(uri);
+            hasSystemProxy = proxyUri is not null && proxyUri != uri;
+        }
+        catch
+        {
+            hasSystemProxy = false;
+        }
+
+        if (!hasSystemProxy)
+        {
+            try
+            {
+                var addresses = await Dns.GetHostAddressesAsync(uri.Host, cts.Token).ConfigureAwait(false);
+                if (addresses.Length == 0 || addresses.Any(IsSinkholeAddress))
+                {
+                    return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, null, null, "Blocked (DNS)");
+                }
+            }
+            catch
+            {
+                return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, null, null, "DNS failed");
+            }
+        }
+
+        using var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseProxy = true,
+            PooledConnectionLifetime = TimeSpan.Zero,
+            ConnectTimeout = TimeSpan.FromMilliseconds(TimeoutMs)
+        };
+
+        using var client = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromMilliseconds(TimeoutMs)
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        request.Headers.TryAddWithoutValidation(
+            "User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        request.Headers.TryAddWithoutValidation("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        request.Headers.TryAddWithoutValidation("Accept-Language", "en-US,en;q=0.9");
+        request.Headers.ConnectionClose = true;
+
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
+            sw.Stop();
+
+            int code = (int)response.StatusCode;
+            int pingMs = Math.Max(1, (int)Math.Round(sw.Elapsed.TotalMilliseconds));
+            var location = response.Headers.Location?.ToString() ?? string.Empty;
+
+            if (location.Contains(BlockpagePrefix, StringComparison.Ordinal))
+            {
+                return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, code, null, "Filtered");
+            }
+
+            if (response.StatusCode == HttpStatusCode.Forbidden ||
+                response.StatusCode == HttpStatusCode.UnavailableForLegalReasons)
+            {
+                return new AiSanctionProbeResult(url, AiSanctionStatus.Restricted403, code, pingMs, $"HTTP {code}");
+            }
+
+            if (code is >= 300 and < 400 &&
+                (location.Contains("unsupported", StringComparison.OrdinalIgnoreCase) ||
+                 location.Contains("not-available", StringComparison.OrdinalIgnoreCase) ||
+                 location.Contains("region", StringComparison.OrdinalIgnoreCase) && location.Contains("unavailable", StringComparison.OrdinalIgnoreCase) ||
+                 location.Contains("sorry/index", StringComparison.OrdinalIgnoreCase)))
+            {
+                return new AiSanctionProbeResult(url, AiSanctionStatus.Restricted403, code, pingMs, "Region restricted");
+            }
+
+            if (code is >= 200 and < 400)
+            {
+                return new AiSanctionProbeResult(url, AiSanctionStatus.Clean, code, pingMs, $"HTTP {code}");
+            }
+
+            return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, code, pingMs, $"HTTP {code}");
+        }
+        catch (OperationCanceledException)
+        {
+            return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, null, null, "Timed out");
+        }
+        catch
+        {
+            return new AiSanctionProbeResult(url, AiSanctionStatus.Offline, null, null, "Unreachable");
+        }
+    }
+
     public async Task<NetworkIdentity> GetNetworkIdentityAsync(CancellationToken ct = default)
     {
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("FilterCheck/0.1.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("FilterCheck/0.3.4");
 
         // 1. ipwho.is (HTTPS, clean JSON, works widely)
         try
