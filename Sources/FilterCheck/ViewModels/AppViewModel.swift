@@ -302,73 +302,73 @@ final class AppViewModel {
         ipLocationText = "Locating network..."
         ipIspText = ""
 
-        async let basicCheck: Void = {
-            async let g = self.connectivity.checkHost("google.com")
-            async let m = self.connectivity.checkHost("microsoft.com")
-            let results = await [g, m]
-            let onlineCount = results.filter(\.isOnline).count
-            await MainActor.run {
-                if onlineCount == 2 {
-                    self.internetCamel = CamelCardState(
-                        color: .green,
-                        title: "Connected",
-                        description: "Your internet connection is online"
-                    )
-                } else if onlineCount == 1 {
-                    self.internetCamel = CamelCardState(
-                        color: .orange,
-                        title: "Partial",
-                        description: "Limited basic internet reachability"
-                    )
-                } else {
-                    self.internetCamel = CamelCardState(
-                        color: .red,
-                        title: "Offline",
-                        description: "No basic internet connection detected"
-                    )
-                }
-            }
-        }()
-
-        async let realCheck: Void = {
-            async let p = self.connectivity.checkHost("pornhub.com")
-            async let x = self.connectivity.checkHost("x.com")
-            let results = await [p, x]
-            let onlineCount = results.filter(\.isOnline).count
-            await MainActor.run {
-                if onlineCount == 2 {
-                    self.realNetCamel = CamelCardState(
-                        color: .green,
-                        title: "Unrestricted",
-                        description: "You have open, unfiltered internet access"
-                    )
-                } else if onlineCount == 1 {
-                    self.realNetCamel = CamelCardState(
-                        color: .orange,
-                        title: "Partial",
-                        description: "Some restricted routes are reachable"
-                    )
-                } else {
-                    self.realNetCamel = CamelCardState(
-                        color: .red,
-                        title: "Filtered",
-                        description: "Global routes appear censored or blocked"
-                    )
-                }
-            }
-        }()
-
-        async let ipCheck: Void = {
-            let identity = await self.connectivity.getNetworkIdentity()
-            await MainActor.run {
-                self.currentIp = identity.success ? identity.ipAddress : ""
-                self.ipLocationText = identity.location
-                self.ipIspText = identity.isp.isEmpty ? "" : "•  \(identity.isp)"
-            }
-        }()
+        async let basicCheck: Void = runBasicOverviewCheck()
+        async let realCheck: Void = runRealNetOverviewCheck()
+        async let ipCheck: Void = runIpOverviewCheck()
 
         _ = await (basicCheck, realCheck, ipCheck)
         isOverviewChecking = false
+    }
+
+    private func runBasicOverviewCheck() async {
+        async let g = connectivity.checkHost("google.com")
+        async let m = connectivity.checkHost("microsoft.com")
+        let results = await [g, m]
+        let onlineCount = results.filter(\.isOnline).count
+
+        if onlineCount == 2 {
+            internetCamel = CamelCardState(
+                color: .green,
+                title: "Connected",
+                description: "Your internet connection is online"
+            )
+        } else if onlineCount == 1 {
+            internetCamel = CamelCardState(
+                color: .orange,
+                title: "Partial",
+                description: "Limited basic internet reachability"
+            )
+        } else {
+            internetCamel = CamelCardState(
+                color: .red,
+                title: "Offline",
+                description: "No basic internet connection detected"
+            )
+        }
+    }
+
+    private func runRealNetOverviewCheck() async {
+        async let p = connectivity.checkHost("pornhub.com")
+        async let x = connectivity.checkHost("x.com")
+        let results = await [p, x]
+        let onlineCount = results.filter(\.isOnline).count
+
+        if onlineCount == 2 {
+            realNetCamel = CamelCardState(
+                color: .green,
+                title: "Unrestricted",
+                description: "You have open, unfiltered internet access"
+            )
+        } else if onlineCount == 1 {
+            realNetCamel = CamelCardState(
+                color: .orange,
+                title: "Partial",
+                description: "Some restricted routes are reachable"
+            )
+        } else {
+            realNetCamel = CamelCardState(
+                color: .red,
+                title: "Filtered",
+                description: "Global routes appear censored or blocked"
+            )
+        }
+    }
+
+    private func runIpOverviewCheck() async {
+        let identity = await connectivity.getNetworkIdentity()
+        currentIp = identity.success ? identity.ipAddress : ""
+        ipLocationText = identity.location
+        ipIspText = identity.isp.isEmpty ? "" : "•  \(identity.isp)"
     }
 
     // MARK: - RealNet & IranAccess Logic
