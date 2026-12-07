@@ -308,6 +308,7 @@ struct SparklineView: View {
 }
 
 extension FluentPalette {
+    @MainActor
     func pingTextColor(for item: ServerItem) -> Color {
         if item.isOffline || item.isTesting {
             return textSecondary
